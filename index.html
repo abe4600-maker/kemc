@@ -184,6 +184,7 @@
             border: 1px solid var(--border-color);
             padding: 8px;
             text-align: left;
+            vertical-align: top;
         }
 
         th {
@@ -215,10 +216,71 @@
             border-radius: 4px;
             color: white;
             font-weight: bold;
+            display: inline-block;
         }
         .badge-success { background-color: var(--success); }
         .badge-danger { background-color: var(--danger); }
         .badge-warning { background-color: var(--warning); }
+        .badge-neutral { background-color: #718096; }
+
+        /* 分析ページ：対策別カード */
+        .measure-card {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            background-color: #fcfbf9;
+        }
+
+        .measure-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .measure-title {
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--accent-dark);
+        }
+
+        .measure-summary-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+            font-size: 0.8rem;
+        }
+
+        .measure-memo-box {
+            background-color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px;
+            margin-bottom: 8px;
+            font-size: 0.82rem;
+            color: var(--text-main);
+        }
+
+        .scene-breakdown-list {
+            margin-top: 6px;
+            font-size: 0.82rem;
+        }
+
+        .scene-breakdown-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 6px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        .scene-breakdown-row:last-child {
+            border-bottom: none;
+        }
     </style>
 </head>
 <body>
@@ -288,8 +350,12 @@
                         <select id="rec-scene" required></select>
                     </div>
                     <div class="form-group">
-                        <label>対策案</label>
-                        <select id="rec-action" required></select>
+                        <label>対策（マスタから選択）</label>
+                        <select id="rec-measure" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>対策案（試したい工夫・新しいアイデア・任意）</label>
+                        <input type="text" id="rec-idea" placeholder="例：ガムを噛んでみる、席を立って散歩する">
                     </div>
                     <div class="form-group">
                         <label>実行結果</label>
@@ -322,7 +388,7 @@
                     <label>追加種別</label>
                     <select id="master-type">
                         <option value="scene">シーン</option>
-                        <option value="action">対策案</option>
+                        <option value="measure">対策</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -340,6 +406,18 @@
 
         <!-- 4. 分析・レポート画面 -->
         <section id="view-analysis" class="view-section">
+            <!-- まず最初に：対策ごとの結果（成功回数が多い順） -->
+            <div class="card">
+                <h2>対策ごとの結果（成功回数が多い順）</h2>
+                <p style="font-size: 0.8rem; color: var(--text-sub); margin-bottom: 10px;">
+                    各対策の喫煙有無・メモ・シーン別の成功／失敗回数を表示しています。
+                </p>
+                <div id="ana-measure-results">
+                    <p style="font-size: 0.85rem; color: var(--text-sub);">データなし</p>
+                </div>
+            </div>
+
+            <!-- 分析期間の設定 -->
             <div class="card">
                 <h2>分析期間の設定</h2>
                 <div class="form-group">
@@ -351,7 +429,7 @@
                         <option value="custom">任意の日付範囲</option>
                     </select>
                 </div>
-                <div id="custom-period-group" style="display: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div id="custom-period-group" style="display: none; grid-template-columns: 1fr 1fr; gap: 8px;">
                     <div class="form-group">
                         <label>開始日</label>
                         <input type="date" id="ana-start-date" onchange="updateAnalysis()">
@@ -364,6 +442,7 @@
                 <button onclick="updateAnalysis()">分析を更新する</button>
             </div>
 
+            <!-- 期間・コストサマリー -->
             <div class="card">
                 <h2>期間・コストサマリー (基準: 1日8本)</h2>
                 <div class="stats-grid">
@@ -386,6 +465,7 @@
                 </div>
             </div>
 
+            <!-- シーン別 詳細分析 -->
             <div class="card">
                 <h2>シーン別 詳細分析（選択式）</h2>
                 <div class="form-group">
@@ -396,10 +476,10 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>実施した対策案</th>
+                                <th>実施した対策</th>
                                 <th>実践</th>
                                 <th>成功率</th>
-                                <th>体感コメント</th>
+                                <th>体感コメント・対策案</th>
                             </tr>
                         </thead>
                         <tbody id="ana-scene-detail-tbody">
@@ -484,20 +564,45 @@
                 monthlyTarget: 15000
             },
             scenes: ["起床", "外出（出社）", "外出（訪問）", "外出（その他）", "テレワーク昼休み", "出社 昼休み", "帰宅", "商談前", "商談後"],
-            actions: ["冷水", "何もしない", "家族", "睡眠", "嗜好品", "仕事継続", "趣味"],
+            measures: ["冷水", "何もしない", "家族", "睡眠", "嗜好品", "仕事継続", "趣味"],
             records: []
         };
 
+        // 旧データ構造（actions）からの移行サポート
+        if (appData.actions && !appData.measures) {
+            appData.measures = [...appData.actions];
+            delete appData.actions;
+        }
+        if (!appData.measures) {
+            appData.measures = ["冷水", "何もしない", "家族", "睡眠", "嗜好品", "仕事継続", "趣味"];
+        }
+        if (appData.records) {
+            appData.records = appData.records.map(r => ({
+                ...r,
+                measure: r.measure || r.action || '未指定',
+                idea: r.idea || ''
+            }));
+        }
         if (appData.issues) {
             delete appData.issues;
-            saveData();
         }
+        saveData();
 
         let lineChartInstance = null;
         let barChartInstance = null;
 
         function saveData() {
             localStorage.setItem('smoking_app_data', JSON.stringify(appData));
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function switchView(viewName) {
@@ -526,7 +631,7 @@
             const year = now.getFullYear();
             const month = String(now.getMonth() + 1).padStart(2, '0');
             const day = String(now.getDate()).padStart(2, '0');
-            
+
             const filterDateInput = document.getElementById('home-filter-date');
             if (filterDateInput) {
                 filterDateInput.value = `${year}-${month}-${day}`;
@@ -549,12 +654,13 @@
             const day = String(now.getDate()).padStart(2, '0');
             const hours = String(now.getHours()).padStart(2, '0');
             const minutes = String(now.getMinutes()).padStart(2, '0');
-            
+
             document.getElementById('rec-datetime').value = `${year}-${month}-${day}T${hours}:${minutes}`;
 
             fillSelect('rec-scene', appData.scenes);
-            fillSelect('rec-action', appData.actions);
+            fillSelect('rec-measure', appData.measures);
 
+            document.getElementById('rec-idea').value = '';
             document.getElementById('rec-result').value = 'success';
             document.getElementById('rec-smoke-count').value = 1;
             document.getElementById('rec-memo').value = '';
@@ -573,7 +679,8 @@
             document.getElementById('rec-datetime').value = record.datetime;
 
             fillSelect('rec-scene', appData.scenes, record.scene);
-            fillSelect('rec-action', appData.actions, record.action);
+            fillSelect('rec-measure', appData.measures, record.measure || record.action);
+            document.getElementById('rec-idea').value = record.idea || '';
             document.getElementById('rec-result').value = record.result;
             document.getElementById('rec-smoke-count').value = record.smokeCount || 1;
             document.getElementById('rec-memo').value = record.memo || '';
@@ -615,7 +722,8 @@
             const editId = document.getElementById('rec-id').value;
             const datetime = document.getElementById('rec-datetime').value;
             const scene = document.getElementById('rec-scene').value;
-            const action = document.getElementById('rec-action').value;
+            const measure = document.getElementById('rec-measure').value;
+            const idea = document.getElementById('rec-idea').value.trim();
             const result = document.getElementById('rec-result').value;
             const smokeCount = result.includes('smoke') ? parseInt(document.getElementById('rec-smoke-count').value) || 0 : 0;
             const memo = document.getElementById('rec-memo').value;
@@ -623,11 +731,29 @@
             if (editId) {
                 const index = appData.records.findIndex(r => r.id == editId);
                 if (index !== -1) {
-                    appData.records[index] = { id: parseInt(editId), datetime, scene, action, result, smokeCount, memo };
+                    appData.records[index] = {
+                        id: parseInt(editId),
+                        datetime,
+                        scene,
+                        measure,
+                        idea,
+                        result,
+                        smokeCount,
+                        memo
+                    };
                 }
                 alert('記録を更新しました。');
             } else {
-                const newRecord = { id: Date.now(), datetime, scene, action, result, smokeCount, memo };
+                const newRecord = {
+                    id: Date.now(),
+                    datetime,
+                    scene,
+                    measure,
+                    idea,
+                    result,
+                    smokeCount,
+                    memo
+                };
                 appData.records.unshift(newRecord);
                 alert('記録を保存しました。');
             }
@@ -666,7 +792,7 @@
             const successRate = totalActionCount > 0 ? Math.round((successCount / totalActionCount) * 100) : 0;
             const pricePerSmoke = appData.settings.boxPrice / appData.settings.boxAmount;
             const baseCount = appData.settings.baseCount || 8;
-            
+
             const savedCount = Math.max(0, baseCount - smokeTotal);
             const savedCost = Math.round(savedCount * pricePerSmoke);
             const spentCost = Math.round(smokeTotal * pricePerSmoke);
@@ -696,12 +822,19 @@
                 if (r.result === 'none_smoke') { badgeClass = 'badge-danger'; badgeText = '対策無・喫煙'; }
                 if (r.result === 'none_nosmoke') { badgeClass = 'badge-warning'; badgeText = '対策無・非喫煙'; }
 
+                const measureName = r.measure || r.action || '未指定';
+                const ideaText = r.idea ? `<br><small style="color:#4a5568;">対策案: ${escapeHtml(r.idea)}</small>` : '';
+                const memoText = r.memo ? `<br><small style="color:#666;">メモ: ${escapeHtml(r.memo)}</small>` : '';
+
                 html += `<div class="list-item">
                     <div>
-                        <strong style="font-size:0.85rem;">${r.scene}</strong><br>
-                        <small style="color:var(--text-sub);">${r.datetime.replace('T', ' ')} (${r.action})</small>
+                        <strong style="font-size:0.85rem;">${escapeHtml(r.scene)}</strong>
+                        <span style="font-size:0.8rem; color:var(--accent-dark);"> / 対策: ${escapeHtml(measureName)}</span><br>
+                        <small style="color:var(--text-sub);">${escapeHtml(r.datetime.replace('T', ' '))}</small>
+                        ${ideaText}
+                        ${memoText}
                     </div>
-                    <div style="display:flex; align-items:center; gap:4px;">
+                    <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
                         <span class="badge ${badgeClass}">${badgeText}</span>
                         <div class="item-actions">
                             <button class="btn-edit" onclick="openRecordFormForEdit(${r.id})">編集</button>
@@ -718,7 +851,7 @@
             const name = document.getElementById('master-name').value.trim();
             if (!name) return alert('名称を入力してください。');
 
-            let targetArray = (type === 'scene') ? appData.scenes : appData.actions;
+            let targetArray = (type === 'scene') ? appData.scenes : appData.measures;
             if (targetArray.includes(name)) return alert('すでに登録されています。');
 
             targetArray.push(name);
@@ -731,7 +864,7 @@
         function renderMasterList() {
             const container = document.getElementById('master-list-container');
             let html = createMasterCategoryHtml('【シーン】', appData.scenes, 'scene');
-            html += createMasterCategoryHtml('【対策案】', appData.actions, 'action');
+            html += createMasterCategoryHtml('【対策】', appData.measures, 'measure');
             container.innerHTML = html;
         }
 
@@ -740,7 +873,7 @@
             if (!items || items.length === 0) return h + `<p style="font-size:0.80rem; color:var(--text-sub); padding:4px 0;">登録なし</p>`;
             items.forEach((item, index) => {
                 h += `<div class="list-item">
-                    <span>${item}</span>
+                    <span>${escapeHtml(item)}</span>
                     <div class="item-actions">
                         <button class="btn-edit" onclick="editMasterItem('${category}', ${index})">編集</button>
                         <button class="btn-delete" onclick="deleteMasterItem('${category}', ${index})">削除</button>
@@ -751,16 +884,27 @@
         }
 
         function editMasterItem(category, index) {
-            let targetArray = (category === 'scene') ? appData.scenes : appData.actions;
-            const newName = prompt('新しい名称を入力してください:', targetArray[index]);
+            let targetArray = (category === 'scene') ? appData.scenes : appData.measures;
+            const oldName = targetArray[index];
+            const newName = prompt('新しい名称を入力してください:', oldName);
             if (newName === null || !newName.trim()) return;
-            targetArray[index] = newName.trim();
+            const trimmed = newName.trim();
+            targetArray[index] = trimmed;
+
+            // 既存レコードの名称も同期
+            appData.records.forEach(r => {
+                if (category === 'scene' && r.scene === oldName) r.scene = trimmed;
+                if (category === 'measure' && (r.measure === oldName || r.action === oldName)) {
+                    r.measure = trimmed;
+                }
+            });
+
             saveData();
             renderMasterList();
         }
 
         function deleteMasterItem(category, index) {
-            let targetArray = (category === 'scene') ? appData.scenes : appData.actions;
+            let targetArray = (category === 'scene') ? appData.scenes : appData.measures;
             if (!confirm('削除してもよろしいですか？')) return;
             targetArray.splice(index, 1);
             saveData();
@@ -772,7 +916,7 @@
             const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
             const weekAgoStr = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
-            
+
             document.getElementById('ana-start-date').value = weekAgoStr;
             document.getElementById('ana-end-date').value = todayStr;
             document.getElementById('ana-period-type').value = 'week';
@@ -788,52 +932,7 @@
             customGroup.style.display = (type === 'custom') ? 'grid' : 'none';
         }
 
-        function updateSceneDetailAnalysis() {
-            const selectedScene = document.getElementById('ana-select-scene').value;
-            const tbody = document.getElementById('ana-scene-detail-tbody');
-            
-            const sceneRecords = appData.records.filter(r => r.scene === selectedScene);
-
-            let actionMap = {};
-            sceneRecords.forEach(r => {
-                const action = r.action || '未指定';
-                if (!actionMap[action]) actionMap[action] = { count: 0, success: 0, memos: [] };
-                if (r.result === 'success' || r.result === 'fail_smoke') {
-                    actionMap[action].count++;
-                    if (r.result === 'success') actionMap[action].success++;
-                }
-                if (r.memo && r.memo.trim() !== '') {
-                    actionMap[action].memos.push(r.memo);
-                }
-            });
-
-            const sortedActions = Object.keys(actionMap).sort((a, b) => {
-                const rateA = actionMap[a].count > 0 ? (actionMap[a].success / actionMap[a].count) : 0;
-                const rateB = actionMap[b].count > 0 ? (actionMap[b].success / actionMap[b].count) : 0;
-                return rateB - rateA;
-            });
-
-            if (sortedActions.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">このシーンの記録はありません。</td></tr>';
-                return;
-            }
-
-            let rows = '';
-            sortedActions.forEach(action => {
-                const data = actionMap[action];
-                const sRate = data.count > 0 ? Math.round((data.success / data.count) * 100) : 0;
-                const memosText = data.memos.length > 0 ? data.memos.join(' / ') : '-';
-                rows += `<tr>
-                    <td>${action}</td>
-                    <td>${data.count}回</td>
-                    <td>${sRate}% (${data.success}/${data.count})</td>
-                    <td><small style="color:var(--text-sub);">${memosText}</small></td>
-                </tr>`;
-            });
-            tbody.innerHTML = rows;
-        }
-
-        function updateAnalysis() {
+        function getFilteredRecords() {
             const periodType = document.getElementById('ana-period-type').value;
             const now = new Date();
             let startDate = null;
@@ -844,18 +943,212 @@
                 startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
             } else if (periodType === 'month') {
                 startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-                endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
             } else if (periodType === 'custom') {
                 startDate = new Date(document.getElementById('ana-start-date').value);
                 endDate = new Date(document.getElementById('ana-end-date').value);
                 endDate.setHours(23, 59, 59);
             }
 
-            const filteredRecords = appData.records.filter(r => {
+            return appData.records.filter(r => {
                 const rDate = new Date(r.datetime);
                 if (periodType === 'all') return true;
                 return rDate >= startDate && rDate <= endDate;
             });
+        }
+
+        // 対策ごとの結果（成功回数が多い順）を描画
+        function renderMeasureResults(filteredRecords) {
+            const container = document.getElementById('ana-measure-results');
+            if (!filteredRecords || filteredRecords.length === 0) {
+                container.innerHTML = '<p style="font-size: 0.85rem; color: var(--text-sub);">対象期間の記録はありません。</p>';
+                return;
+            }
+
+            const measureMap = {};
+
+            filteredRecords.forEach(r => {
+                const measureName = r.measure || r.action || '未指定';
+                if (!measureMap[measureName]) {
+                    measureMap[measureName] = {
+                        name: measureName,
+                        totalRecords: 0,
+                        successCount: 0,
+                        failCount: 0,
+                        smokedRecordsCount: 0,
+                        noSmokeRecordsCount: 0,
+                        totalSmokeCigarettes: 0,
+                        memos: [],
+                        ideas: [],
+                        scenes: {}
+                    };
+                }
+
+                const m = measureMap[measureName];
+                m.totalRecords++;
+
+                const isSmoked = (r.result === 'fail_smoke' || r.result === 'none_smoke') || (r.smokeCount > 0);
+                if (isSmoked) {
+                    m.smokedRecordsCount++;
+                    m.totalSmokeCigarettes += (r.smokeCount || 1);
+                } else {
+                    m.noSmokeRecordsCount++;
+                }
+
+                // 成功・失敗カウント（対策実施ベース）
+                if (r.result === 'success') {
+                    m.successCount++;
+                } else if (r.result === 'fail_smoke') {
+                    m.failCount++;
+                }
+
+                // シーン別の成功・失敗集計
+                const sceneName = r.scene || '未指定';
+                if (!m.scenes[sceneName]) {
+                    m.scenes[sceneName] = { success: 0, fail: 0 };
+                }
+                if (r.result === 'success') {
+                    m.scenes[sceneName].success++;
+                } else if (r.result === 'fail_smoke') {
+                    m.scenes[sceneName].fail++;
+                }
+
+                if (r.memo && r.memo.trim() !== '') {
+                    m.memos.push({
+                        date: r.datetime.replace('T', ' '),
+                        scene: sceneName,
+                        text: r.memo.trim()
+                    });
+                }
+
+                if (r.idea && r.idea.trim() !== '' && !m.ideas.includes(r.idea.trim())) {
+                    m.ideas.push(r.idea.trim());
+                }
+            });
+
+            // 成功回数が多い順にソート（同点なら失敗が少ない順・総記録数が多い順）
+            const sortedMeasures = Object.values(measureMap).sort((a, b) => {
+                if (b.successCount !== a.successCount) return b.successCount - a.successCount;
+                if (a.failCount !== b.failCount) return a.failCount - b.failCount;
+                return b.totalRecords - a.totalRecords;
+            });
+
+            let html = '';
+            sortedMeasures.forEach((m, idx) => {
+                const smokeStatusBadge = m.smokedRecordsCount > 0
+                    ? `<span class="badge badge-danger">吸った（${m.smokedRecordsCount}回 / 計${m.totalSmokeCigarettes}本）</span>`
+                    : `<span class="badge badge-success">吸ってない（0本）</span>`;
+
+                const memosHtml = m.memos.length > 0
+                    ? m.memos.map(item => `<div>・<strong>[${escapeHtml(item.scene)}]</strong> ${escapeHtml(item.text)} <small style="color:var(--text-sub);">(${escapeHtml(item.date)})</small></div>`).join('')
+                    : `<span style="color:var(--text-sub);">メモなし</span>`;
+
+                const ideasHtml = m.ideas.length > 0
+                    ? `<div style="margin-bottom:6px; font-size:0.8rem; color:var(--accent-dark);"><strong>対策案:</strong> ${m.ideas.map(i => escapeHtml(i)).join(' / ')}</div>`
+                    : '';
+
+                const sceneEntries = Object.entries(m.scenes);
+                const sceneHtml = sceneEntries.length > 0
+                    ? sceneEntries.map(([sceneName, sc]) => `
+                        <div class="scene-breakdown-row">
+                            <span><strong>${escapeHtml(sceneName)}</strong></span>
+                            <span>
+                                <span style="color:var(--success); font-weight:bold;">成功: ${sc.success}回</span> /
+                                <span style="color:var(--danger); font-weight:bold;">失敗: ${sc.fail}回</span>
+                            </span>
+                        </div>
+                    `).join('')
+                    : `<div style="color:var(--text-sub);">シーン記録なし</div>`;
+
+                html += `
+                    <div class="measure-card">
+                        <div class="measure-header">
+                            <div class="measure-title">#${idx + 1} ${escapeHtml(m.name)}</div>
+                            <div>
+                                <span class="badge badge-success">成功 ${m.successCount}回</span>
+                                <span class="badge badge-danger">失敗 ${m.failCount}回</span>
+                            </div>
+                        </div>
+
+                        <div class="measure-summary-badges">
+                            <span>喫煙状況: ${smokeStatusBadge}</span>
+                            <span class="badge badge-neutral">非喫煙記録 ${m.noSmokeRecordsCount}回</span>
+                        </div>
+
+                        ${ideasHtml}
+
+                        <div class="measure-memo-box">
+                            <div style="font-weight:bold; margin-bottom:4px; color:var(--accent);">メモ欄</div>
+                            ${memosHtml}
+                        </div>
+
+                        <div class="scene-breakdown-list">
+                            <div style="font-weight:bold; margin-bottom:4px; color:var(--accent);">シーンごとの成功・失敗回数</div>
+                            ${sceneHtml}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function updateSceneDetailAnalysis() {
+            const selectedScene = document.getElementById('ana-select-scene').value;
+            const tbody = document.getElementById('ana-scene-detail-tbody');
+
+            const sceneRecords = appData.records.filter(r => r.scene === selectedScene);
+
+            let measureMap = {};
+            sceneRecords.forEach(r => {
+                const measure = r.measure || r.action || '未指定';
+                if (!measureMap[measure]) measureMap[measure] = { count: 0, success: 0, notes: [] };
+                if (r.result === 'success' || r.result === 'fail_smoke') {
+                    measureMap[measure].count++;
+                    if (r.result === 'success') measureMap[measure].success++;
+                }
+                if (r.memo && r.memo.trim() !== '') {
+                    measureMap[measure].notes.push(`メモ: ${r.memo.trim()}`);
+                }
+                if (r.idea && r.idea.trim() !== '') {
+                    measureMap[measure].notes.push(`対策案: ${r.idea.trim()}`);
+                }
+            });
+
+            const sortedMeasures = Object.keys(measureMap).sort((a, b) => {
+                if (measureMap[b].success !== measureMap[a].success) {
+                    return measureMap[b].success - measureMap[a].success;
+                }
+                const rateA = measureMap[a].count > 0 ? (measureMap[a].success / measureMap[a].count) : 0;
+                const rateB = measureMap[b].count > 0 ? (measureMap[b].success / measureMap[b].count) : 0;
+                return rateB - rateA;
+            });
+
+            if (sortedMeasures.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">このシーンの記録はありません。</td></tr>';
+                return;
+            }
+
+            let rows = '';
+            sortedMeasures.forEach(measure => {
+                const data = measureMap[measure];
+                const sRate = data.count > 0 ? Math.round((data.success / data.count) * 100) : 0;
+                const notesText = data.notes.length > 0 ? data.notes.map(n => escapeHtml(n)).join(' / ') : '-';
+                rows += `<tr>
+                    <td>${escapeHtml(measure)}</td>
+                    <td>${data.count}回</td>
+                    <td>${sRate}% (${data.success}/${data.count})</td>
+                    <td><small style="color:var(--text-sub);">${notesText}</small></td>
+                </tr>`;
+            });
+            tbody.innerHTML = rows;
+        }
+
+        function updateAnalysis() {
+            const filteredRecords = getFilteredRecords();
+
+            // まず最上部の「対策ごとの結果（成功回数が多い順）」を更新
+            renderMeasureResults(filteredRecords);
 
             document.getElementById('ana-total-records').innerText = filteredRecords.length + '件';
 
@@ -902,7 +1195,8 @@
 
             let comboMap = {};
             filteredRecords.forEach(r => {
-                const key = `${r.scene} > ${r.action}`;
+                const measureName = r.measure || r.action || '未指定';
+                const key = `${r.scene} > ${measureName}`;
                 if (!comboMap[key]) comboMap[key] = { count: 0, success: 0, memos: [] };
                 if (r.result === 'success' || r.result === 'fail_smoke') {
                     comboMap[key].count++;
@@ -916,6 +1210,9 @@
             const tbody = document.getElementById('ana-ranking-tbody');
             let rows = '';
             const sortedCombos = Object.keys(comboMap).sort((a,b) => {
+                if (comboMap[b].success !== comboMap[a].success) {
+                    return comboMap[b].success - comboMap[a].success;
+                }
                 const rateA = comboMap[a].count > 0 ? (comboMap[a].success / comboMap[a].count) : 0;
                 const rateB = comboMap[b].count > 0 ? (comboMap[b].success / comboMap[b].count) : 0;
                 if (rateB !== rateA) return rateB - rateA;
@@ -931,8 +1228,7 @@
                 const data = comboMap[key];
                 const sRate = data.count > 0 ? Math.round((data.success / data.count) * 100) : 0;
                 const latestMemo = data.memos.length > 0 ? data.memos[data.memos.length - 1] : '-';
-                
-                // 効果判定のバッジ切り替え（70%以上で継続推奨、40%未満で要見直し）
+
                 let evalBadge = '';
                 if (sRate >= 70) {
                     evalBadge = `<span class="badge badge-success">継続推奨（効果あり）</span>`;
@@ -943,10 +1239,10 @@
                 }
 
                 rows += `<tr>
-                    <td><strong>${key}</strong></td>
+                    <td><strong>${escapeHtml(key)}</strong></td>
                     <td>${data.count}回</td>
                     <td>${sRate}% (${data.success}/${data.count})<br>${evalBadge}</td>
-                    <td><small style="color:var(--text-sub);">${latestMemo}</small></td>
+                    <td><small style="color:var(--text-sub);">${escapeHtml(latestMemo)}</small></td>
                 </tr>`;
             });
             tbody.innerHTML = rows;
